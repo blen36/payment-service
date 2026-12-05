@@ -45,22 +45,22 @@ class ExternalClientsTest {
         assertThatThrownBy(random::nextNumber).isInstanceOf(PaymentApiException.class);
     }
     @Test void readsOrderShapeUsedByExistingOrderServiceAndForwardsToken() {
-        server.stubFor(get(urlEqualTo("/api/v1/orders/12")).willReturn(okJson("""
+        server.stubFor(get(urlEqualTo("/api/orders/12")).willReturn(okJson("""
                 {"id":12,"status":"NEW","totalPrice":19.90,"items":[],"user":{"id":7,"email":"u@example.test"}}
                 """)));
         var order = orders.get(12, "access-token");
         assertThat(order.user().id()).isEqualTo(7);
         assertThat(order.totalPrice()).isEqualByComparingTo("19.90");
-        server.verify(getRequestedFor(urlEqualTo("/api/v1/orders/12")).withHeader("Authorization", equalTo("Bearer access-token")));
+        server.verify(getRequestedFor(urlEqualTo("/api/orders/12")).withHeader("Authorization", equalTo("Bearer access-token")));
     }
     @ParameterizedTest @ValueSource(ints = {401, 403, 404})
     void preservesOrderAccessErrors(int status) {
-        server.stubFor(get(urlEqualTo("/api/v1/orders/12")).willReturn(aResponse().withStatus(status)));
+        server.stubFor(get(urlEqualTo("/api/orders/12")).willReturn(aResponse().withStatus(status)));
         assertThatThrownBy(() -> orders.get(12,"token")).isInstanceOfSatisfying(PaymentApiException.class,
                 e -> assertThat(e.status().value()).isEqualTo(status));
     }
     @Test void refusesInvalidOrderData() {
-        server.stubFor(get(urlEqualTo("/api/v1/orders/12")).willReturn(okJson("{\"id\":12,\"status\":\"NEW\"}")));
+        server.stubFor(get(urlEqualTo("/api/orders/12")).willReturn(okJson("{\"id\":12,\"status\":\"NEW\"}")));
         assertThatThrownBy(() -> orders.get(12,"token")).isInstanceOfSatisfying(PaymentApiException.class,
                 e -> assertThat(e.status()).isEqualTo(HttpStatus.BAD_GATEWAY));
     }

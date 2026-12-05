@@ -46,9 +46,9 @@ class PaymentKafkaIT {
     @BeforeEach void reset() {payments.deleteAll();upstream.resetAll();}
     @AfterAll static void stop() {upstream.stop();}
     String create(int number) throws Exception {
-        upstream.stubFor(get(urlEqualTo("/api/v1/orders/12")).willReturn(okJson("{\"id\":12,\"status\":\"NEW\",\"totalPrice\":19.90,\"user\":{\"id\":7}}")));
+        upstream.stubFor(get(urlEqualTo("/api/orders/12")).willReturn(okJson("{\"id\":12,\"status\":\"NEW\",\"totalPrice\":19.90,\"user\":{\"id\":7}}")));
         upstream.stubFor(get(urlPathEqualTo("/integers/")).willReturn(ok(Integer.toString(number))));
-        String body=mvc.perform(post("/api/v1/payments").contentType("application/json").content("{\"orderId\":12}")
+        String body=mvc.perform(post("/api/payments").contentType("application/json").content("{\"orderId\":12}")
                 .with(jwt().jwt(j->j.subject("7").claim("role","USER")).authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return json.readTree(body).get("id").asText();

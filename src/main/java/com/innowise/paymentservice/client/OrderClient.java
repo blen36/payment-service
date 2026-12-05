@@ -20,7 +20,7 @@ public class OrderClient {
 
     public OrderSnapshot get(long id, String token) {
         try {
-            var order = client.get().uri("/api/v1/orders/{id}", id)
+            var order = client.get().uri("/api/orders/{id}", id)
                     .headers(h -> h.setBearerAuth(token)).retrieve().body(OrderSnapshot.class);
             if (order == null || order.id() == null || order.id() != id || order.user() == null
                     || order.user().id() == null || order.user().id() <= 0 || order.status() == null

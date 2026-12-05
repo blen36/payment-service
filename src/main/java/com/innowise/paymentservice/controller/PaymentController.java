@@ -13,7 +13,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/payments")
+@RequestMapping("/api/payments")
 public class PaymentController {
     private final PaymentService payments;
     public PaymentController(PaymentService payments) { this.payments = payments; }
@@ -21,7 +21,7 @@ public class PaymentController {
     @PostMapping
     public ResponseEntity<PaymentView> create(@Valid @RequestBody CreatePayment request, @AuthenticationPrincipal Jwt jwt) {
         var result = payments.create(request, access(jwt), jwt.getTokenValue());
-        return ResponseEntity.created(URI.create("/api/v1/payments/" + result.id())).body(result);
+        return ResponseEntity.created(URI.create("/api/payments/" + result.id())).body(result);
     }
 
     @GetMapping("/{id}")

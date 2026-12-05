@@ -23,22 +23,22 @@ class PaymentServiceApplicationTests {
     @MockitoBean PaymentService payments;
     @MockitoBean JwtDecoder paymentDecoder;
     @Test void requiresAuthentication() throws Exception {
-        mvc.perform(get("/api/v1/payments")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/payments")).andExpect(status().isUnauthorized());
         verifyNoInteractions(payments);
     }
     @Test void rejectsMissingOrderId() throws Exception {
-        mvc.perform(post("/api/v1/payments").with(jwt().jwt(j -> j.subject("7").claim("role","USER"))
+        mvc.perform(post("/api/payments").with(jwt().jwt(j -> j.subject("7").claim("role","USER"))
                 .authorities(new SimpleGrantedAuthority("ROLE_USER"))).contentType("application/json").content("{}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(payments);
     }
     @Test void rejectsOversizedPage() throws Exception {
-        mvc.perform(get("/api/v1/payments?size=101").with(jwt().jwt(j -> j.subject("7").claim("role","USER"))
+        mvc.perform(get("/api/payments?size=101").with(jwt().jwt(j -> j.subject("7").claim("role","USER"))
                 .authorities(new SimpleGrantedAuthority("ROLE_USER")))).andExpect(status().isBadRequest());
         verifyNoInteractions(payments);
     }
     @Test void protectsAdminEndpoint() throws Exception {
-        mvc.perform(get("/api/v1/payments/total/all?from=2026-01-01T00:00:00Z&to=2027-01-01T00:00:00Z")
+        mvc.perform(get("/api/payments/total/all?from=2026-01-01T00:00:00Z&to=2027-01-01T00:00:00Z")
                 .with(jwt().jwt(j -> j.subject("7").claim("role","USER"))
                 .authorities(new SimpleGrantedAuthority("ROLE_USER")))).andExpect(status().isForbidden());
         verifyNoInteractions(payments);

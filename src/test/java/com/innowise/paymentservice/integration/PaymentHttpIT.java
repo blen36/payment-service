@@ -84,7 +84,7 @@ class PaymentHttpIT {
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
     void order(long id, long owner, String amount) {
-        upstream.stubFor(get(urlEqualTo("/api/v1/orders/" + id)).willReturn(okJson(
+        upstream.stubFor(get(urlEqualTo("/api/orders/" + id)).willReturn(okJson(
                 "{\"id\":" + id + ",\"status\":\"NEW\",\"totalPrice\":" + amount + ",\"user\":{\"id\":" + owner + "}}")));
     }
     void number(int value) { upstream.stubFor(get(urlPathEqualTo("/integers/")).willReturn(ok(Integer.toString(value)))); }
@@ -96,35 +96,35 @@ class PaymentHttpIT {
 
     @Test void fullCreateReadFlowAndRepeatProtection() throws Exception {
         order(12, 7, "19.90"); number(42); String token = token(7,"USER","access");
-        var created = request("POST", "/api/v1/payments", "{\"orderId\":12}", token);
+        var created = request("POST", "/api/payments", "{\"orderId\":12}", token);
         assertThat(created.statusCode()).isEqualTo(201);
         JsonNode result = json.readTree(created.body());
         assertThat(result.get("status").asText()).isEqualTo("SUCCESS");
         assertThat(result.get("userId").asLong()).isEqualTo(7);
         assertThat(repository.count()).isEqualTo(1);
-        assertThat(request("GET", "/api/v1/payments/" + result.get("id").asText(), null, token).statusCode()).isEqualTo(200);
-        assertThat(request("POST", "/api/v1/payments", "{\"orderId\":12}", token).statusCode()).isEqualTo(409);
+        assertThat(request("GET", "/api/payments/" + result.get("id").asText(), null, token).statusCode()).isEqualTo(200);
+        assertThat(request("POST", "/api/payments", "{\"orderId\":12}", token).statusCode()).isEqualTo(409);
         upstream.verify(1, getRequestedFor(urlPathEqualTo("/integers/")));
     }
     @Test void failedAttemptCanBeRetried() throws Exception {
         order(12,7,"19.90"); number(3); String token = token(7,"USER","access");
-        var first = request("POST", "/api/v1/payments", "{\"orderId\":12}", token);
+        var first = request("POST", "/api/payments", "{\"orderId\":12}", token);
         assertThat(first.statusCode()).isEqualTo(201);
         assertThat(json.readTree(first.body()).get("status").asText()).isEqualTo("FAILED");
         number(2);
-        assertThat(request("POST", "/api/v1/payments", "{\"orderId\":12}", token).statusCode()).isEqualTo(201);
+        assertThat(request("POST", "/api/payments", "{\"orderId\":12}", token).statusCode()).isEqualTo(201);
         assertThat(repository.count()).isEqualTo(2);
     }
     @Test void filtersNeverExposeAnotherUsersPayments() throws Exception {
         var other = seed(13,8,"90.00",PaymentStatus.SUCCESS,start);
         seed(12,7,"19.90",PaymentStatus.FAILED,start);
         String token = token(7,"USER","access");
-        var own = request("GET", "/api/v1/payments?status=FAILED", null, token);
+        var own = request("GET", "/api/payments?status=FAILED", null, token);
         assertThat(own.statusCode()).isEqualTo(200);
         assertThat(json.readTree(own.body()).get("totalElements").asLong()).isEqualTo(1);
-        assertThat(json.readTree(request("GET", "/api/v1/payments?orderId=13", null, token).body()).get("totalElements").asLong()).isZero();
-        assertThat(request("GET", "/api/v1/payments?userId=8", null, token).statusCode()).isEqualTo(403);
-        assertThat(request("GET", "/api/v1/payments/" + other.getId(), null, token).statusCode()).isEqualTo(403);
+        assertThat(json.readTree(request("GET", "/api/payments?orderId=13", null, token).body()).get("totalElements").asLong()).isZero();
+        assertThat(request("GET", "/api/payments?userId=8", null, token).statusCode()).isEqualTo(403);
+        assertThat(request("GET", "/api/payments/" + other.getId(), null, token).statusCode()).isEqualTo(403);
     }
     @Test void sumsDecimalsAndUsesInclusiveFromExclusiveTo() throws Exception {
         seed(1,7,"0.10",PaymentStatus.SUCCESS,start);
@@ -133,35 +133,35 @@ class PaymentHttpIT {
         seed(4,8,"1.00",PaymentStatus.SUCCESS,start.plusSeconds(1));
         seed(5,7,"99.00",PaymentStatus.SUCCESS,start.plusSeconds(2));
         String params = "?from=2026-01-01T00:00:00Z&to=2026-01-01T00:00:02Z&status=SUCCESS";
-        var own = request("GET", "/api/v1/payments/total" + params, null, token(7,"USER","access"));
+        var own = request("GET", "/api/payments/total" + params, null, token(7,"USER","access"));
         assertThat(own.statusCode()).isEqualTo(200);
         assertThat(new BigDecimal(json.readTree(own.body()).get("totalAmount").asText())).isEqualByComparingTo("0.30");
-        var all = request("GET", "/api/v1/payments/total/all" + params, null, token(1,"ADMIN","access"));
+        var all = request("GET", "/api/payments/total/all" + params, null, token(1,"ADMIN","access"));
         assertThat(all.statusCode()).isEqualTo(200);
         assertThat(new BigDecimal(json.readTree(all.body()).get("totalAmount").asText())).isEqualByComparingTo("1.30");
-        var attempts = request("GET", "/api/v1/payments/total" + params.replace("&status=SUCCESS", ""), null, token(7,"USER","access"));
+        var attempts = request("GET", "/api/payments/total" + params.replace("&status=SUCCESS", ""), null, token(7,"USER","access"));
         assertThat(new BigDecimal(json.readTree(attempts.body()).get("totalAmount").asText())).isEqualByComparingTo("9.30");
     }
     @Test void adminCanFilterAnotherUser() throws Exception {
         seed(1,7,"1.00",PaymentStatus.SUCCESS,start); seed(2,8,"2.00",PaymentStatus.FAILED,start);
-        var response = request("GET", "/api/v1/payments?userId=8", null, token(1,"ADMIN","access"));
+        var response = request("GET", "/api/payments?userId=8", null, token(1,"ADMIN","access"));
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(json.readTree(response.body()).get("content").get(0).get("userId").asLong()).isEqualTo(8);
     }
     @Test void securityAndInputValidation() throws Exception {
-        assertThat(request("GET", "/api/v1/payments",null,null).statusCode()).isEqualTo(401);
-        assertThat(request("GET", "/api/v1/payments",null,token(7,"USER","refresh")).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "/api/payments",null,null).statusCode()).isEqualTo(401);
+        assertThat(request("GET", "/api/payments",null,token(7,"USER","refresh")).statusCode()).isEqualTo(401);
         String token=token(7,"USER","access");
-        assertThat(request("POST","/api/v1/payments","{\"orderId\":-1}",token).statusCode()).isEqualTo(400);
-        assertThat(request("GET","/api/v1/payments?status=BOGUS",null,token).statusCode()).isEqualTo(400);
-        assertThat(request("GET","/api/v1/payments?size=101",null,token).statusCode()).isEqualTo(400);
+        assertThat(request("POST","/api/payments","{\"orderId\":-1}",token).statusCode()).isEqualTo(400);
+        assertThat(request("GET","/api/payments?status=BOGUS",null,token).statusCode()).isEqualTo(400);
+        assertThat(request("GET","/api/payments?size=101",null,token).statusCode()).isEqualTo(400);
         String dates="?from=2026-01-01T00:00:00Z&to=2026-01-01T00:00:00Z";
-        assertThat(request("GET","/api/v1/payments/total"+dates,null,token).statusCode()).isEqualTo(400);
-        assertThat(request("GET","/api/v1/payments/total/all"+dates,null,token).statusCode()).isEqualTo(403);
+        assertThat(request("GET","/api/payments/total"+dates,null,token).statusCode()).isEqualTo(400);
+        assertThat(request("GET","/api/payments/total/all"+dates,null,token).statusCode()).isEqualTo(403);
     }
     @Test void providerFailureDoesNotCreateFakeFailedPayment() throws Exception {
         order(12,7,"19.90"); upstream.stubFor(get(urlPathEqualTo("/integers/")).willReturn(serverError()));
-        assertThat(request("POST","/api/v1/payments","{\"orderId\":12}",token(7,"USER","access")).statusCode()).isEqualTo(502);
+        assertThat(request("POST","/api/payments","{\"orderId\":12}",token(7,"USER","access")).statusCode()).isEqualTo(502);
         assertThat(repository.count()).isZero();
     }
     @Test void verifiesLiquibaseCollectionAndIndexes() {
